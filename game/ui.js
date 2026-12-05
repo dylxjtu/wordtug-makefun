@@ -1,11 +1,16 @@
-// ui.js — Wordtug screen: renders the match from game.js, wires clicks and
-// keys to the rules, plays the CPU's turns from ai.js, and stages the
-// deterministic ?shot=start|play|end scenes the screenshots are taken from.
+// ui.js — the browser layer for Wordtug. Click tiles or type; Enter plays,
+// Backspace undoes, Esc clears, and S toggles swap mode with an empty word.
+// A live preview separates base letters, rare bonuses and the round anchor.
+// Accepted words stamp a pull badge and drive the rope toward the scoring side;
+// rejected words explain why. Finish states keep the deciding word and rope
+// visible next to match-wide stats. game.js owns the rules, ai.js picks replies.
+// The ?shot=start|play|round|end scenes use seeded deals and legal actions;
+// they use these same renderers without animations or sound.
 
 import {
   newMatch, nextRound, playPlayerWord, playCpuWord, cpuSwap, swapPlayerTile,
-  validateWord, pullFor, describePull, findWords, makeRng, TRACK_STEPS,
-  RARE_LETTERS,
+  validateWord, pullFor, findWords, makeRng, TRACK_STEPS, SWAPS_PER_ROUND,
+  RARE_LETTERS, RARE_BONUS, ANCHOR_BONUS, COMMON,
 } from './game.js';
 import { chooseCpuMove, chooseStandInMove } from './ai.js';
 
@@ -13,17 +18,20 @@ const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const SHOT = params.get('shot');
 const SEED = Number(params.get('seed') || 7);
-
-let match = null;
+const SIDES = ['start', 'live', 'round', 'match'];
+const CPU_LEVEL = ['Casual', 'Solid', 'Sharp'];
+const board = $('board');
+let screen;
+let match;
 let builder = []; // [{ ch, idx }] — idx points into match.playerRack
 let swapMode = false;
-let busy = false;
 let soundOn = true;
-let audioCtx = null;
+let audioCtx;
+let swapCheck;
 
 // ---------- sound (tiny WebAudio beeps, no audio files) ----------
 function beep(freq, ms, type = 'sine', when = 0) {
-  if (!soundOn) return;
+  if (!soundOn || SHOT) return;
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     const t = audioCtx.currentTime + when;
@@ -43,113 +51,185 @@ const sndWin = () => [523, 659, 784, 1047].forEach((f, i) => beep(f, 140, 'sine'
 const sndLose = () => [392, 330, 262].forEach((f, i) => beep(f, 160, 'sine', i * 0.12));
 
 // ---------- rendering ----------
-function tileEl(ch, opts = {}) {
-  const el = document.createElement('div');
-  el.className = 'tile'
-    + (ch === match.anchor ? ' anchor' : '')
-    + (RARE_LETTERS.has(ch) ? ' rare' : '')
-    + (opts.used ? ' used' : '')
-    + (opts.swapTarget ? ' swap-target' : '');
+function showSide(name) {
+  screen = name;
+  board.inert = name !== 'live';
+  for (const id of SIDES) $('screen-' + id).classList.toggle('hidden', id !== name);
+}
+
+function canAct() { return screen === 'live' && match.phase === 'round' && match.turn === 'player'; }
+function signed(n) { return n < 0 ? `−${-n}` : n > 0 ? `+${n}` : '0'; }
+function tileEl(ch, kind, action, label) {
+  const el = document.createElement(action ? 'button' : 'span');
+  const anchor = ch === match.anchor;
+  const rare = RARE_LETTERS.has(ch);
+  el.className = kind + (anchor ? ' anchor' : '') + (rare ? ' rare' : '');
   el.textContent = ch;
+  if (action) {
+    el.type = 'button';
+    el.setAttribute('aria-label', [label, ch, anchor ? 'anchor' : rare ? 'rare, plus 2 pull' : ''].filter(Boolean).join(' '));
+    el.addEventListener('click', action);
+  }
   return el;
 }
 
-function renderRacks(popIndex = -1) {
+function renderRacks(popIndex) {
   const usedIdx = new Set(builder.map((b) => b.idx));
-  const pr = $('player-rack');
-  pr.innerHTML = '';
-  match.playerRack.forEach((ch, i) => {
-    const el = tileEl(ch, { used: usedIdx.has(i), swapTarget: swapMode && !usedIdx.has(i) });
-    if (i === popIndex) el.classList.add('pop');
-    el.addEventListener('click', () => onTileClick(i));
-    pr.appendChild(el);
-  });
-  const cr = $('cpu-rack');
-  cr.innerHTML = '';
-  match.cpuRack.forEach((ch) => cr.appendChild(tileEl(ch)));
+  $('player-rack').replaceChildren(...match.playerRack.map((ch, i) => {
+    const el = tileEl(ch, 'tile', () => onTileClick(i), swapMode ? 'Swap' : 'Use');
+    const used = usedIdx.has(i);
+    el.classList.toggle('used', used);
+    el.classList.toggle('swap-target', swapMode && !used);
+    el.classList.toggle('pop', i === popIndex);
+    el.disabled = !canAct() || (used && !swapMode);
+    return el;
+  }));
+  $('cpu-rack').replaceChildren(...match.cpuRack.map((ch) => tileEl(ch, 'tile')));
+  $('cpu-level').textContent = CPU_LEVEL[match.round - 1];
 }
 
 function builderWord() { return builder.map((b) => b.ch).join(''); }
+function terms(p) {
+  return [
+    { text: `${p.letters} letters` },
+    ...(p.rare ? [{ text: `+${p.rare * RARE_BONUS} rare` }] : []),
+    ...(p.anchorHit ? [{ text: `+${ANCHOR_BONUS} anchor`, gold: true }] : []),
+  ];
+}
 
 function renderBuilder() {
+  const finished = match.phase !== 'round';
+  const previewing = screen === 'start';
+  const accepted = match.turn === 'cpu' && match.lastPlay?.side === 'player';
+  const last = finished || accepted ? match.lastPlay : null;
+  const word = last?.word || builderWord();
   const b = $('builder');
-  b.innerHTML = '';
-  if (builder.length === 0) {
-    b.innerHTML = '<span class="empty">Your word appears here…</span>';
+  if (last?.word) b.replaceChildren(...Array.from(last.word, (ch) => tileEl(ch, 'slot')));
+  else if (builder.length) {
+    b.replaceChildren(...builder.map((slot, i) => {
+      const el = tileEl(slot.ch, 'slot', () => {
+        builder.splice(i, 1);
+        renderAll();
+      }, 'Take back');
+      el.disabled = !canAct();
+      return el;
+    }));
   } else {
-    builder.forEach((slot, i) => {
-      const el = document.createElement('div');
-      el.className = 'slot' + (slot.ch === match.anchor ? ' anchor' : '');
-      el.textContent = slot.ch;
-      el.title = 'Click to take back';
-      el.addEventListener('click', () => { builder.splice(i, 1); renderAll(); });
-      b.appendChild(el);
-    });
+    b.innerHTML = '<span class="empty">Pick tiles to build a 3+ letter word</span>';
   }
+
   const prev = $('preview');
-  const word = builderWord();
-  if (!word) {
-    prev.className = 'preview';
-    prev.textContent = 'Pick tiles or type letters';
-  } else {
-    const v = validateWord(word, match.playerRack);
-    if (v.ok) {
-      const p = pullFor(word, match.anchor);
-      prev.className = 'preview ok';
-      prev.textContent = `${word} — ${p.pull} pull${p.anchorHit ? ' (anchor!)' : ''}${p.rare ? ` (+${p.rare * 2} rare)` : ''}`;
-    } else {
-      prev.className = 'preview no';
-      prev.textContent = v.reason;
-    }
-  }
-  $('play-btn').disabled = busy || match.phase !== 'round' || match.turn !== 'player';
+  const valid = word && (last || validateWord(word, match.playerRack).ok);
+  const pull = valid && (last || pullFor(word, match.anchor));
+  prev.className = 'preview';
+  if (pull) {
+    prev.classList.add('ok');
+    prev.innerHTML = `<b>${pull.pull} pull</b><small>${terms(pull).map(({ text }) => text).join(' ')}</small>`;
+  } else if (word) {
+    prev.classList.add('no');
+    prev.textContent = validateWord(word, match.playerRack).reason;
+  } else prev.textContent = match.turn === 'cpu' ? 'Waiting for CPU' : 'Pull preview';
+  $('bench-kicker').textContent = finished ? '02 / THE FINISH' : '02 / THE BENCH';
+  $('bench-title').textContent = finished ? `${match.roundWinner === 'player' ? 'Your' : 'CPU'} deciding word`
+    : previewing ? 'Example pull' : accepted ? 'Word accepted' : 'Build your pull';
+  $('rack-caption').textContent = finished ? 'YOUR FINAL RACK' : accepted ? 'YOUR REFILLED RACK' : 'YOUR RACK';
+  $('play-btn').disabled = $('clear-btn').disabled = $('swap-btn').disabled = !canAct();
+  $('play-btn').innerHTML = finished ? 'Done' : 'Pull <kbd>↵</kbd>';
+  $('swap-btn').classList.toggle('active', swapMode);
+  $('swap-btn').setAttribute('aria-pressed', String(swapMode));
 }
 
 function renderMarker() {
-  const pct = 50 + (match.marker / TRACK_STEPS) * 44;
-  $('marker').style.left = `${pct}%`;
-  const s = $('pull-status');
-  if (match.phase !== 'round') s.textContent = match.roundWinner === 'player'
-    ? 'The ◆ reached your flag — round to you!'
-    : 'The ◆ reached the CPU flag — round to the CPU.';
-  else if (match.marker > 0) s.textContent = `You lead by ${match.marker} — ${TRACK_STEPS - match.marker} more pull wins the round.`;
-  else if (match.marker < 0) s.textContent = `CPU leads by ${-match.marker} — pull ${TRACK_STEPS + match.marker} to come back.`;
-  else s.textContent = 'Dead even — every letter counts.';
+  const { marker, phase, roundWinner, turn } = match;
+  const offset = (marker / TRACK_STEPS) * 45;
+  const track = $('track');
+  track.style.setProperty('--pos', `${50 + offset}%`);
+  track.style.setProperty('--from', `${50 + Math.min(0, offset)}%`);
+  track.style.setProperty('--span', `${Math.abs(offset)}%`);
+  track.dataset.side = marker < 0 ? 'cpu' : 'player';
+  $('marker-value').textContent = signed(marker);
+  $('rope-panel').classList.toggle('finish', phase !== 'round');
+  const pill = $('turn-pill');
+  if (screen === 'start') {
+    pill.className = 'turn-pill demo'; pill.textContent = 'Arena preview';
+  } else if (phase !== 'round') {
+    const won = roundWinner === 'player';
+    pill.className = `turn-pill ${won ? 'won' : 'lost'}`;
+    pill.textContent = won ? 'Your flag reached' : 'CPU flag reached';
+  } else {
+    pill.className = `turn-pill ${turn}`;
+    pill.textContent = turn === 'player' ? 'Your turn' : 'CPU pulling next';
+  }
+  $('pull-status').textContent = phase !== 'round'
+    ? `Knot at ${signed(marker)} — ${roundWinner === 'player' ? 'you take' : 'CPU takes'} round ${match.round}.`
+    : marker > 0 ? `You lead by ${marker} · ${TRACK_STEPS - marker} steps to your flag.`
+    : marker < 0 ? `CPU leads by ${-marker} · ${-marker} pull to get back to center.`
+    : 'Dead even · Move the knot 10 steps from center to win the round.';
 }
 
-function renderPills() {
-  $('round-pill').textContent =
-    `Round ${match.round} · You ${match.roundsWon.player} — ${match.roundsWon.cpu} CPU`;
-  $('anchor-pill').innerHTML = `ANCHOR <b>${match.anchor}</b> +2 pull`;
-  const freeSwap = findWords(match.playerRack, match.anchor).length === 0;
-  $('swap-pill').textContent = freeSwap && match.phase === 'round'
-    ? 'No word? Swap free!'
-    : `Swaps ${'●'.repeat(match.swapsLeft)}${'○'.repeat(3 - match.swapsLeft)}`;
+function scoreMarkup() {
+  return `<span class="player-ink">YOU</span> <b>${match.roundsWon.player} : ${match.roundsWon.cpu}</b> <span class="cpu-ink">CPU</span>`;
+}
+
+function renderHud() {
+  $('round-pill').innerHTML = `<small>ROUND ${match.round} / FIRST TO 2</small><strong>${scoreMarkup()}</strong>`;
+  $('anchor-pill').innerHTML = `<small>ROUND ANCHOR</small><strong><span class="anchor-chip">${match.anchor}</span> +${ANCHOR_BONUS} pull</strong>`;
+  const rackKey = match.playerRack.join('');
+  if (rackKey !== swapCheck?.key) swapCheck = { key: rackKey, free: findWords(match.playerRack, match.anchor).length === 0 };
+  const n = match.swapsLeft;
+  $('swap-pill').innerHTML = `<small>ROUND SWAPS</small><strong>${swapCheck.free && match.phase === 'round'
+    ? 'Free · no word'
+    : `<span class="swap-dots" aria-hidden="true">${'●'.repeat(n)}${'○'.repeat(SWAPS_PER_ROUND - n)}</span> ${n} / ${SWAPS_PER_ROUND}`}</strong>`;
 }
 
 function setMessage(text, kind = '') {
   const m = $('message');
   m.textContent = text;
-  m.className = kind;
+  m.className = `message ${kind}`;
+}
+
+function renderReport(animate = false) {
+  const last = match.lastPlay;
+  const report = $('last-play');
+  report.className = `last-play ${last?.word ? last.side : 'neutral'}`;
+  if (!last?.word) {
+    report.innerHTML = `<p class="report-kind">${last ? 'CPU SWAPPED A TILE' : 'READY AT CENTER'}</p><p class="report-line"><b class="report-word">Your move.</b></p>`;
+    return;
+  }
+  report.innerHTML = `<p class="report-kind">${last.side === 'player' ? '✓ YOUR WORD ACCEPTED' : '← CPU WORD ACCEPTED'}</p>
+    <div class="report-line"><b class="report-word">${last.word}</b><span class="pull-badge"><b>${signed(last.side === 'player' ? last.pull : -last.pull)}</b> PULL</span></div>
+    <div class="bonus-line">${terms(last).map(({ text, gold }) => `<span${gold ? ' class="gold"' : ''}>${text}</span>`).join('')}</div>`;
+  if (animate) {
+    void report.offsetWidth;
+    report.classList.add('is-new');
+  }
 }
 
 function renderAll(popIndex = -1) {
   renderRacks(popIndex);
   renderBuilder();
   renderMarker();
-  renderPills();
+  renderHud();
 }
 
-// ---------- player actions ----------
+function showPull() {
+  const field = $('rope-panel');
+  field.classList.remove('surge');
+  void field.offsetWidth;
+  field.classList.add('surge');
+  renderReport(true);
+  renderAll();
+}
+
+// ---------- player and CPU actions ----------
 function onTileClick(i) {
-  if (busy || match.phase !== 'round' || match.turn !== 'player') return;
+  if (!canAct()) return;
   if (swapMode) {
     const r = swapPlayerTile(match, i);
     swapMode = false;
-    $('swap-btn').classList.remove('active');
     if (r.ok) {
       builder = builder.filter((b) => b.idx !== i);
-      setMessage(`Swapped! New tile: ${match.playerRack[i]}. Swaps left: ${match.swapsLeft}.`);
+      setMessage(`Swapped in ${match.playerRack[i]}. ${r.free ? 'No token spent.' : `${match.swapsLeft} swaps left.`}`);
       beep(520, 80, 'triangle');
       renderAll(i);
     } else {
@@ -165,218 +245,235 @@ function onTileClick(i) {
   renderAll();
 }
 
+function reject(text) {
+  setMessage(text, 'bad');
+  const b = $('builder');
+  b.classList.remove('shake');
+  void b.offsetWidth;
+  b.classList.add('shake');
+  sndBad();
+}
+
 function typeLetter(ch) {
-  if (busy || match.phase !== 'round' || match.turn !== 'player') return;
-  if (swapMode) {
-    const i = match.playerRack.findIndex((c, j) => c === ch && !builder.some((b) => b.idx === j));
-    if (i >= 0) onTileClick(i);
-    return;
-  }
+  if (!canAct()) return;
   const i = match.playerRack.findIndex((c, j) => c === ch && !builder.some((b) => b.idx === j));
-  if (i < 0) {
-    setMessage(`No ${ch} tile in your rack`, 'bad');
-    $('builder').classList.remove('shake'); void $('builder').offsetWidth;
-    $('builder').classList.add('shake');
-    sndBad();
-    return;
-  }
-  onTileClick(i);
+  if (i >= 0) onTileClick(i);
+  else if (!swapMode) reject(`No ${ch} tile in your rack.`);
 }
 
 function tryPlay() {
-  if (busy || match.phase !== 'round' || match.turn !== 'player') return;
+  if (!canAct()) return;
   const word = builderWord();
   const r = playPlayerWord(match, word);
-  if (!r.ok) {
-    setMessage(word ? `"${word}" — ${r.reason.toLowerCase()}` : r.reason, 'bad');
-    $('builder').classList.remove('shake'); void $('builder').offsetWidth;
-    $('builder').classList.add('shake');
-    sndBad();
-    return;
-  }
+  if (!r.ok) { reject(word ? `“${word}” — ${r.reason.toLowerCase()}.` : r.reason); return; }
   builder = [];
-  setMessage(`You play ${match.lastPlay.text}`, 'good');
+  swapMode = false;
+  setMessage(r.roundWinner ? 'That pull reached your flag.' : 'Tiles refilled. CPU is lining up its reply.');
   sndGood();
-  renderAll();
-  if (r.roundWinner) { setTimeout(showRoundEnd, SHOT ? 0 : 900); return; }
-  busy = true;
-  renderBuilder();
-  setTimeout(cpuTurn, SHOT ? 0 : 750);
+  showPull();
+  if (r.roundWinner) setTimeout(showRoundEnd, 825);
+  else setTimeout(cpuTurn, 750);
 }
 
 function cpuTurn() {
   const move = chooseCpuMove(match);
   if (move.type === 'swap') {
     cpuSwap(match);
-    setMessage('CPU has no word — it swaps a tile. Your turn!', 'cpu');
-  } else {
-    const r = playCpuWord(match, move.word);
-    setMessage(`CPU plays ${match.lastPlay.text}`, 'cpu');
-    sndCpu();
-    busy = false;
+    setMessage('CPU had no word and swapped a tile. Your turn.');
     renderAll();
-    if (r.roundWinner) { setTimeout(showRoundEnd, SHOT ? 0 : 900); return; }
-    setTimeout(() => {
-      if (match.phase === 'round') setMessage(`CPU played ${move.word}. Your turn — beat that pull!`, 'cpu');
-    }, SHOT ? 0 : 1600);
+    renderReport();
     return;
   }
-  busy = false;
-  renderAll();
+  const r = playCpuWord(match, move.word);
+  setMessage(r.roundWinner ? 'That pull reached the CPU flag.' : 'Your turn. Build a word to pull the knot right.');
+  sndCpu();
+  showPull();
+  if (r.roundWinner) setTimeout(showRoundEnd, 825);
 }
 
-// ---------- round / match end ----------
-function statCard(value, label) {
-  return `<div class="stat"><div class="v">${value}</div><div class="k">${label}</div></div>`;
+// ---------- results and input ----------
+function statCard(label, value) {
+  return `<div class="stat"><div class="k">${label}</div><div class="v">${value}</div></div>`;
 }
+function bestOf(s) { return s.best ? `${s.best.word} · ${s.best.pull} pull` : '—'; }
 
 function showRoundEnd() {
+  const final = match.phase === 'matchOver';
+  const id = final ? 'match' : 'round';
   const won = match.roundWinner === 'player';
-  if (match.phase === 'matchOver') { showMatchEnd(); return; }
-  $('round-title').textContent = won ? '🎉 You win the round!' : 'CPU wins the round';
-  $('round-sub').textContent =
-    `Match score — You ${match.roundsWon.player} · CPU ${match.roundsWon.cpu}. ` +
-    (won ? 'One more round takes the match.' : 'Win the next round to stay alive.');
+  const title = final ? (won ? 'Match won.' : 'CPU takes it.') : (won ? 'Round won.' : 'CPU wins round.');
+  $(`${id}-title`).textContent = title;
+  $(`${id}-kicker`).textContent = final ? 'FINAL RESULT / MATCH COMPLETE' : `ROUND ${match.round} COMPLETE / FIRST TO 2`;
+  $(`${id}-sub`).textContent = final ? (won ? 'Two rounds, one rope. The arena is yours.' : 'Two rounds to the CPU. Ready for a rematch?')
+    : match.roundsWon.cpu === match.roundsWon.player ? 'One round each. The next one decides it.'
+    : won ? 'One more round takes the match.' : 'Win the next round to stay in the match.';
+  $(`${id}-score`).innerHTML = scoreMarkup();
   const s = match.stats;
-  $('round-stats').innerHTML =
-    statCard(s.player.longest || '—', 'Your longest word') +
-    statCard(s.player.best ? `${s.player.best.word} · ${s.player.best.pull}` : '—', 'Your best play') +
-    statCard(s.cpu.best ? `${s.cpu.best.word} · ${s.cpu.best.pull}` : '—', 'CPU best play');
-  $('screen-round').classList.remove('hidden');
+  $(`${id}-stats`).innerHTML = statCard('Your longest word', s.player.longest || '—') + statCard('Your best play', bestOf(s.player)) + (final
+    ? statCard('Total pull · you / CPU', `${s.player.totalPull} / ${s.cpu.totalPull}`) + statCard('Words you played', s.player.words)
+    : statCard('CPU best play', bestOf(s.cpu)));
+  $(`screen-${id}`).classList.toggle('lost', !won);
+  showSide(id);
+  if (!SHOT) $(final ? 'again-btn' : 'next-btn').focus();
   if (won) sndWin(); else sndLose();
 }
 
-function showMatchEnd() {
-  const won = match.matchWinner === 'player';
-  $('match-title').textContent = won ? '🏆 You win the match!' : 'CPU takes the match';
-  $('match-sub').textContent =
-    `Final score — You ${match.roundsWon.player} · CPU ${match.roundsWon.cpu}. ` +
-    (won ? 'The rope is yours. Wordtug champion!' : 'So close — longer words and anchor plays turn the rope.');
-  const s = match.stats;
-  $('match-stats').innerHTML =
-    statCard(s.player.longest || '—', 'Your longest word') +
-    statCard(`${s.player.totalPull} vs ${s.cpu.totalPull}`, 'Total pull (you · CPU)') +
-    statCard(s.player.best ? `${s.player.best.word} · ${s.player.best.pull}` : '—', 'Your best play') +
-    statCard(s.player.words, 'Words you played');
-  $('screen-match').classList.remove('hidden');
-  if (won) sndWin(); else sndLose();
-}
-
-function startMatch(seed) {
-  match = newMatch(makeRng(seed));
+function startMatch() {
+  match = newMatch(makeRng((Date.now() % 2147483647) || 1));
   builder = [];
   swapMode = false;
-  busy = false;
-  $('screen-start').classList.add('hidden');
-  $('screen-round').classList.add('hidden');
-  $('screen-match').classList.add('hidden');
-  setMessage(`Round 1 — anchor letter ${match.anchor}. Build a word and pull!`);
+  showSide('live');
+  setMessage(`Round 1. Find a word with ${match.anchor} for +${ANCHOR_BONUS} anchor pull.`);
+  renderAll();
+  renderReport();
+}
+
+function clearWord() {
+  if (!canAct()) return;
+  builder = [];
+  if (swapMode) setMessage('Swap canceled. Build a word to pull.');
+  swapMode = false;
   renderAll();
 }
 
-// ---------- input wiring ----------
 $('play-btn').addEventListener('click', tryPlay);
-$('clear-btn').addEventListener('click', () => { builder = []; renderAll(); });
+$('clear-btn').addEventListener('click', clearWord);
 $('swap-btn').addEventListener('click', () => {
+  if (!canAct()) return;
   swapMode = !swapMode;
-  $('swap-btn').classList.toggle('active', swapMode);
-  if (swapMode) setMessage('Swap mode: click a tile to trade it for a new letter.');
+  setMessage(swapMode ? 'Swap mode: pick a tile to trade for a new letter.' : 'Swap canceled. Build a word to pull.');
   renderAll();
 });
 $('sound-btn').addEventListener('click', () => {
   soundOn = !soundOn;
-  $('sound-btn').textContent = soundOn ? '🔊' : '🔇';
+  const btn = $('sound-btn');
+  btn.innerHTML = `♫ <span>${soundOn ? 'ON' : 'OFF'}</span>`;
+  btn.title = soundOn ? 'Mute sound' : 'Unmute sound';
+  btn.setAttribute('aria-label', btn.title);
 });
-$('start-btn').addEventListener('click', () => startMatch((Date.now() % 2147483647) || 1));
+$('start-btn').addEventListener('click', startMatch);
+$('again-btn').addEventListener('click', startMatch);
 $('next-btn').addEventListener('click', () => {
   nextRound(match);
   builder = [];
-  $('screen-round').classList.add('hidden');
-  setMessage(`Round ${match.round} — new anchor letter ${match.anchor}. The CPU plays sharper now!`);
+  swapMode = false;
+  showSide('live');
+  setMessage(`New anchor: ${match.anchor}. The CPU plays sharper this round.`);
   renderAll();
+  renderReport();
 });
-$('again-btn').addEventListener('click', () => startMatch((Date.now() % 2147483647) || 1));
 
 document.addEventListener('keydown', (e) => {
-  if (!$('screen-start').classList.contains('hidden')) {
-    if (e.key === 'Enter') $('start-btn').click();
+  if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+  // Leave native button activation intact (Tab to a button, then Enter).
+  if (e.key === 'Enter' && e.target instanceof HTMLButtonElement) return;
+  if (screen !== 'live') {
+    if (e.key === 'Enter') $({ start: 'start-btn', round: 'next-btn', match: 'again-btn' }[screen]).click();
     return;
   }
-  if (!$('screen-round').classList.contains('hidden')) {
-    if (e.key === 'Enter') $('next-btn').click();
-    return;
-  }
-  if (!$('screen-match').classList.contains('hidden')) {
-    if (e.key === 'Enter') $('again-btn').click();
-    return;
-  }
+  if (!canAct()) return;
   if (e.key === 'Enter') { tryPlay(); e.preventDefault(); }
   else if (e.key === 'Backspace') { builder.pop(); renderAll(); e.preventDefault(); }
-  else if (e.key === 'Escape') { builder = []; swapMode = false; $('swap-btn').classList.remove('active'); renderAll(); }
+  else if (e.key === 'Escape') clearWord();
   else if (/^[a-zA-Z]$/.test(e.key)) {
     if (e.key.toLowerCase() === 's' && builder.length === 0) $('swap-btn').click();
     else typeLetter(e.key.toUpperCase());
   }
 });
 
-// ---------- screenshot scenes (?shot=start|play|end&seed=N) ----------
-function simExchange() {
-  const mine = chooseStandInMove(match, 2);
-  if (mine.type === 'swap') {
-    match.playerRack[0] = 'E';
-    return false;
-  }
-  const r = playPlayerWord(match, mine.word);
-  if (r.roundWinner) return true;
-  const cpu = chooseCpuMove(match);
-  if (cpu.type === 'swap') cpuSwap(match);
-  else if (playCpuWord(match, cpu.word).roundWinner) return true;
-  return false;
+// ---------- deterministic browser scenes ----------
+function pickTiles(word, rack) {
+  const used = new Set();
+  return Array.from(word, (ch) => {
+    const idx = rack.findIndex((c, i) => c === ch && !used.has(i));
+    used.add(idx);
+    return { ch, idx };
+  });
 }
 
-function stageShot(name) {
-  match = newMatch(makeRng(SEED));
-  builder = [];
-  if (name === 'play') {
-    for (let i = 0; i < 40 && match.plays < 7; i += 1) {
-      if (simExchange()) break;
-    }
-    if (match.phase === 'roundOver') nextRound(match);
-    // Leave a promising word half-built in the builder.
-    const next = chooseStandInMove(match, 2);
-    if (next.type === 'word') {
-      const used = new Set();
-      for (const ch of next.word.slice(0, Math.min(5, next.word.length))) {
-        const idx = match.playerRack.findIndex((c, j) => c === ch && !used.has(j));
-        if (idx >= 0) { used.add(idx); builder.push({ ch, idx }); }
-      }
-    }
-    $('screen-start').classList.add('hidden');
-    if (match.lastPlay) {
-      setMessage(match.lastPlay.side === 'cpu'
-        ? `CPU plays ${match.lastPlay.text} — your turn!`
-        : `You play ${match.lastPlay.text}`, match.lastPlay.side === 'cpu' ? 'cpu' : 'good');
-    }
-    renderAll();
-  } else if (name === 'end') {
-    for (let i = 0; i < 600 && match.phase !== 'matchOver'; i += 1) {
-      if (match.phase === 'roundOver') nextRound(match);
-      simExchange();
-    }
-    $('screen-start').classList.add('hidden');
-    renderAll();
-    showMatchEnd();
-  } else {
-    setMessage('Build a word from your tiles, then press PLAY.');
-    renderAll();
-  }
+function doubleBonus(p) {
+  return p.rare && p.anchorHit && COMMON.has(p.word.toLowerCase());
 }
 
-if (SHOT) stageShot(SHOT);
-else {
-  match = newMatch(makeRng(7));
+function previewDeal(seed) {
+  let fallback;
+  for (let i = 0; i < 48; i += 1) {
+    const deal = newMatch(makeRng(seed + i));
+    const options = findWords(deal.playerRack, deal.anchor);
+    const sample = options.find((p) => doubleBonus(p) && p.pull < TRACK_STEPS);
+    if (sample) return { deal, sample };
+    fallback ||= { deal, sample: options.find((p) => p.anchorHit) || options[0] };
+  }
+  return fallback;
+}
+
+function cover(seed) {
+  const { deal, sample } = previewDeal(seed);
+  match = deal;
+  builder = sample ? pickTiles(sample.word, match.playerRack) : [];
+  showSide('start');
   renderAll();
 }
 
-// Small hook for automated tests: read the live match state.
+function simExchange() {
+  const mine = chooseStandInMove(match, 2);
+  if (mine.type === 'swap') { swapPlayerTile(match, 0); return; }
+  if (playPlayerWord(match, mine.word).roundWinner) return;
+  const cpu = chooseCpuMove(match);
+  if (cpu.type === 'swap') cpuSwap(match);
+  else playCpuWord(match, cpu.word);
+}
+
+function stagePlay(seed) {
+  // Seek a legal swing after the CPU has had a turn. An opening pull from
+  // the cover deal is the fallback; neither path writes marker/rack values.
+  for (let i = 0; i < 10; i += 1) {
+    match = newMatch(makeRng(seed + i));
+    for (let exchange = 0; exchange < 7 && match.phase === 'round'; exchange += 1) {
+      if (match.plays > 1) {
+        const splash = findWords(match.playerRack, match.anchor).find((p) => {
+          const to = match.marker + p.pull;
+          return doubleBonus(p) && to >= 4 && to < TRACK_STEPS;
+        });
+        if (splash) { playPlayerWord(match, splash.word); return; }
+      }
+      simExchange();
+    }
+  }
+  const { deal, sample } = previewDeal(seed);
+  match = deal;
+  if (sample && sample.pull < TRACK_STEPS) playPlayerWord(match, sample.word);
+  else if (sample) builder = pickTiles(sample.word, match.playerRack);
+}
+
+function stageShot(name) {
+  document.body.dataset.shot = name;
+  if (name === 'start') { cover(SEED); return; }
+  if (name === 'play') {
+    stagePlay(SEED);
+    showSide('live');
+    setMessage(match.turn === 'cpu' ? 'Tiles refilled. CPU is lining up its reply.' : 'Your turn. Build a word to pull the knot right.');
+    renderAll();
+    renderReport();
+    return;
+  }
+  match = newMatch(makeRng(SEED));
+  for (let i = 0; i < 600 && match.phase !== 'matchOver'; i += 1) {
+    if (match.phase === 'roundOver') {
+      if (name === 'round') break;
+      nextRound(match);
+    }
+    simExchange();
+  }
+  if (match.phase !== (name === 'round' ? 'roundOver' : 'matchOver')) {
+    throw new Error(`Screenshot did not reach ${name} result`);
+  }
+  renderAll();
+  showRoundEnd();
+}
+
+if (['start', 'play', 'round', 'end'].includes(SHOT)) stageShot(SHOT);
+else cover(7);
+
+// Test hook for inspecting live match state (not used by gameplay).
 window.__wordtug = { get match() { return match; }, builderWord };

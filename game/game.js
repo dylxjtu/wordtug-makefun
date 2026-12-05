@@ -1,12 +1,13 @@
-// game.js — Wordtug rules and match state. Pure logic, no DOM: the UI in
-// ui.js renders this state, and the tests import it in Node.
-//
-// Wordtug is a tug-of-war word game. You and the CPU each hold 8 letter
-// tiles. On your turn you play a word of 3+ letters built from your tiles;
-// the word's pull drags the rope marker toward your side. Pull is the word
-// length, +2 for each rare letter (J, Q, X, Z), +2 when the word uses the
-// round's anchor letter. Used tiles are replaced. Drag the marker 10 steps
-// to your end to win the round; first to win 2 rounds takes the match.
+// game.js — DOM-free rules and match state for Wordtug, a word duel against
+// the CPU. Each side spends tiles from an eight-letter rack to play a word
+// of 3+ letters; used tiles refill from weighted draws. Pull equals length,
+// +2 for each J/Q/X/Z and +2 once for using the round anchor, dealt to both
+// sides at the start. A short bonus word can outpull a longer plain one.
+// Keep useful letters for future turns or spend up to three swaps per round
+// (free on a stuck rack). The marker moves back and forth after each play:
+// a big reply can erase a lead. Reach your flag 10 steps from center to win
+// the round; two rounds win the match. Seeded RNG makes Node tests and browser
+// captures repeatable. This module owns validation, scoring and progression.
 
 import { WORD_LIST, COMMON_LIST } from './words.min.js';
 

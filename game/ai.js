@@ -1,10 +1,11 @@
-// ai.js — the CPU opponent. It looks at every word its rack can build and
-// picks one by pull, with the round setting how sharp it plays:
-//   round 1: casual — aims for a middling pull, often leaves a better word
-//   round 2: solid  — picks from the stronger half of its options
-//   round 3: sharp  — near-optimal, takes the best pull it can find
-// A little randomness keeps it from playing the same game twice. When no
-// word of 3+ letters exists it swaps a tile instead (game.js cpuSwap).
+// ai.js — chooses CPU replies from words buildable with its actual rack,
+// ranked by the same rare-letter and anchor pull economy as the player.
+// It prefers the everyday word list, falls back to the full dictionary,
+// and asks to swap if neither has a move. Round 1 usually picks a mid-power
+// reply; round 2 picks from the best pull and one below; round 3 picks the
+// best pull. Seeded randomness varies the choice. This module proposes
+// moves; game.js applies them. Node balance checks and screenshot staging
+// use a stand-in that runs the same word search on the player's rack.
 
 import { findWords, MIN_WORD, COMMON } from './game.js';
 
