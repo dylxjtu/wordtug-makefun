@@ -1,106 +1,54 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wordtug — tug-of-war word game</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
+<!-- Wordtug at Knotch Pass: spell from eight tiles to move one shared knot. The court, score slip and word bench all read the same legal match. -->
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wordtug · The Knotch Pass Wordsmith Games</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+</head><body>
 <main id="app">
+  <div class="imprint"><span><i aria-hidden="true">W</i> WORDSMITH GAMES <b>/</b> KNOTCH PASS</span><button id="sound-btn" aria-label="Mute sound" title="Mute sound">♫ <span>ON</span></button></div>
   <header class="masthead">
-    <div class="brand"><div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></div><div><h1>WORD<span>TUG</span></h1><p>THE WORD PULL ARENA</p></div></div>
-    <div class="head-pills">
-      <div class="hud score-hud" id="round-pill"></div>
-      <div class="hud" id="anchor-pill"></div>
-      <div class="hud" id="swap-pill"></div>
-      <button id="sound-btn" aria-label="Mute sound" title="Mute sound">♫ <span>ON</span></button>
-    </div>
+    <h1 class="wordmark">WORD<span>TUG</span></h1>
+    <div class="cover-hook"><span class="label">A TUG-OF-WAR WORD GAME</span><h2 id="start-title">Every word pulls the rope.</h2></div>
+    <div class="head-pills"><div class="hud" id="round-pill"></div><div class="hud" id="anchor-pill"></div><div class="hud" id="swap-pill"></div></div>
   </header>
-
-  <div class="layout">
-    <div class="board" id="board" inert>
-      <section id="rope-panel" class="panel" aria-labelledby="rope-title">
-        <div class="field-head">
-          <div><p class="eyebrow">01 / THE FIELD</p><h2 id="rope-title">Tug line</h2></div>
-          <div id="turn-pill" class="turn-pill">Arena preview</div>
-        </div>
-        <div class="team-labels">
-          <div class="team cpu-team"><span class="flag-icon" aria-hidden="true"></span><div><b>CPU</b><small>−10 TO WIN</small></div></div>
-          <div class="team you-team"><div><b>YOU</b><small>+10 TO WIN</small></div><span class="flag-icon" aria-hidden="true"></span></div>
-        </div>
-        <div id="track">
-          <div class="zones" aria-hidden="true"></div><div class="ruler" aria-hidden="true"></div>
-          <div class="track-line" aria-hidden="true"></div><div class="tension" aria-hidden="true"></div>
-          <div id="marker" aria-hidden="true"><span id="marker-value">0</span><div class="knot"><i></i><i></i><i></i></div></div>
-          <div class="track-labels" aria-hidden="true"><span>−10</span><span>−5</span><span>0</span><span>+5</span><span>+10</span></div>
-        </div>
-        <p id="pull-status" role="status">Dead even — every letter counts.</p>
-      </section>
-
-      <section id="bench" class="panel" aria-labelledby="bench-title">
-        <div class="bench-head"><div><p class="eyebrow" id="bench-kicker">02 / THE BENCH</p><h2 id="bench-title">Build your pull</h2></div>
-          <button id="clear-btn">Clear <kbd>Esc</kbd></button></div>
-        <div id="builder-row">
-          <div id="builder" aria-label="Your word"></div>
-          <div id="preview" class="preview" aria-live="polite"></div>
-          <button id="play-btn" class="action">Pull <kbd>↵</kbd></button>
-        </div>
-        <div class="rack-head"><div><span id="rack-caption" class="eyebrow">YOUR RACK</span> <span class="muted">/ 8 TILES</span></div><button id="swap-btn" aria-pressed="false">Swap a tile <kbd>S</kbd></button></div>
-        <div id="player-rack" class="rack" aria-label="Your rack"></div>
-        <div class="bench-foot"><span>Click tiles or type</span><span><kbd>Enter</kbd> play</span><span><kbd>Backspace</kbd> undo</span><span><kbd>S</kbd> swap with empty word</span></div>
-      </section>
+  <section id="rope-panel" aria-labelledby="rope-title"><h2 class="sr-only" id="rope-title">Knotch Pass rope bridge</h2>
+    <div id="track">
+      <div class="team fox"><span>CPU · EMBER FOXES</span><b>−10 ◂</b></div><div class="team otter"><span>YOU · TIDE OTTERS</span><b>▸ +10</b></div>
+      <div class="field-caption"><span id="turn-pill"></span><p id="pull-status" role="status"></p></div>
+      <div class="center-pin" aria-hidden="true"></div><div id="marker" aria-hidden="true"><div class="hitch"></div><b id="marker-value">0</b></div>
+      <div class="celebration" aria-hidden="true"></div>
     </div>
-
-    <aside class="sidebar" aria-label="Match information">
-      <section class="panel side-panel" id="screen-start" aria-labelledby="start-title">
-        <p class="eyebrow">FIELD GUIDE / HOW TO PLAY</p>
-        <h2 class="display" id="start-title">Every word<br>pulls the <em>rope.</em></h2>
-        <p class="intro">A word duel against the CPU. Take turns spelling from your eight tiles.</p>
-        <ol class="rules">
-          <li><div><b>Build a word of 3+ letters.</b><br>Play it to pull the rope. Used tiles refill.</div></li>
-          <li><div><b>Make the bonus letters count.</b><br>1 pull per letter, +2 per rare J Q X Z, and +2 once for using the gold anchor.</div></li>
-          <li><div><b>Drag the knot 10 steps from center.</b><br>First to two rounds wins. The CPU gets sharper each round.</div></li>
-        </ol>
-        <p class="swap-note"><b>3 swaps per round.</b> No valid word? Swap free.</p>
-        <p class="key-guide">Click or type · <b>Enter</b> play · <b>Backspace</b> undo<br><b>S</b> with an empty word, then click a tile to swap</p>
-        <button id="start-btn" class="action big-btn">Start match <span aria-hidden="true">→</span></button>
-      </section>
-
-      <section class="panel side-panel hidden" id="screen-live" aria-labelledby="live-title">
-        <p class="eyebrow">ARENA FEED / LIVE</p>
-        <h2 id="live-title">Pull report</h2>
-        <div id="last-play" class="last-play neutral"></div>
-        <p id="message" role="status" class="message"></p>
-        <div class="opponent"><p class="eyebrow">CPU RACK <span id="cpu-level"></span></p><div id="cpu-rack" class="rack small" aria-label="CPU rack"></div></div>
-        <div class="quick-guide"><p class="eyebrow">THE PULL FORMULA</p><p><b>1</b> per letter <span>+</span> <b>2</b> per rare J Q X Z<br><span>+</span> <b>2</b> for using the gold anchor</p></div>
-        <p class="side-foot">±10 takes the round <span>◆</span> 2 rounds take the match</p>
-      </section>
-
-      <section class="panel side-panel result-panel hidden" id="screen-round" aria-labelledby="round-title">
-        <p class="eyebrow" id="round-kicker">ROUND COMPLETE</p>
-        <div class="result-medal" aria-hidden="true">◆</div>
-        <h2 class="display" id="round-title"></h2>
-        <p class="intro" id="round-sub"></p>
-        <div id="round-score" class="result-score"></div>
-        <div class="stats" id="round-stats"></div>
-        <button id="next-btn" class="action big-btn">Next round <span aria-hidden="true">→</span></button>
-      </section>
-
-      <section class="panel side-panel result-panel hidden" id="screen-match" aria-labelledby="match-title">
-        <p class="eyebrow" id="match-kicker">MATCH COMPLETE</p>
-        <div class="result-medal" aria-hidden="true">★</div>
-        <h2 class="display" id="match-title"></h2>
-        <p class="intro" id="match-sub"></p>
-        <div id="match-score" class="result-score"></div>
-        <div class="stats" id="match-stats"></div>
-        <button id="again-btn" class="action big-btn">Play again <span aria-hidden="true">→</span></button>
-      </section>
-    </aside>
+  </section>
+  <div class="deck">
+    <section id="screen-start" aria-labelledby="start-title">
+      <ol class="rules">
+        <li><i aria-hidden="true">Aa</i><div><h3>Spell 3+ letters</h3><p>Pick from 8 tiles. Each letter pulls 1.</p></div></li>
+        <li><i aria-hidden="true">✦</i><div><h3>Stack +2 bonuses</h3><p>Each J/Q/X/Z · once for the anchor</p></div></li>
+        <li><i aria-hidden="true">⚑</i><div><h3>Pull to ±10</h3><p>Same knot, opposite pulls. Win 2 rounds.</p></div></li>
+      </ol>
+      <div class="example-ticket"><div class="ticket-label"><span class="label">TRY THE MATH</span><strong>Example pull</strong></div><div class="example-build"><div id="example-word" class="sample-tiles" aria-label="Example word"></div><b id="example-math"></b></div><div id="example-payoff" class="payoff"></div><button id="start-btn" class="action">Start match <span>→</span></button></div>
+    </section>
+    <div id="board" inert><section id="bench" aria-labelledby="bench-title">
+      <div class="bench-head"><div><span id="bench-kicker" class="label"></span><h2 id="bench-title"></h2></div><button id="clear-btn">Clear <kbd>Esc</kbd></button></div>
+      <div id="builder-row"><div id="builder" aria-label="Your word"></div><div id="preview" aria-live="polite"></div><button id="play-btn" class="action">Pull <kbd>↵</kbd></button></div>
+      <div class="rack-head"><b id="rack-caption" class="label"></b><button id="swap-btn" aria-pressed="false">Swap tile <kbd>S</kbd></button></div>
+      <div id="player-rack" class="rack" aria-label="Your rack"></div>
+      <div class="bench-note">Refill to 8 · At least 3 vowels on refill · No word? Swap free.</div>
+    </section></div>
+    <section id="screen-live" class="hidden" aria-labelledby="live-title">
+      <h2 id="live-title" class="sr-only">Latest pull</h2><div id="last-play" class="last-play neutral"></div>
+      <p id="message" role="status"></p><div class="opponent"><p class="label">FOX RACK <span id="cpu-level"></span></p><div id="cpu-rack" class="rack small" aria-label="CPU rack"></div></div>
+    </section>
+    <section id="screen-round" class="result hidden" aria-labelledby="round-title">
+      <div class="victory"><span class="label" id="round-kicker"></span><h2 id="round-title"></h2><div id="round-score" class="result-score"></div><p id="round-sub"></p></div>
+      <div class="finish-slip"><span class="label">DECIDING WORD</span><div id="round-decider" class="big-word"></div><div id="round-stats" class="stats"></div></div>
+      <div class="result-action"><div class="award" aria-hidden="true"><svg viewBox="0 0 100 100"><path fill="currentColor" d="M23 13h7v5c18-10 30 7 56-1l-9 17 8 12c-24 8-37-9-55 2v39h-7z"/></svg></div><button id="next-btn" class="action">Next round <span>→</span></button></div>
+    </section>
+    <section id="screen-match" class="result hidden" aria-labelledby="match-title">
+      <div class="victory"><span class="label" id="match-kicker"></span><h2 id="match-title"></h2><div id="match-score" class="result-score"></div><p id="match-sub"></p></div>
+      <div class="finish-slip"><span class="label">YOUR BEST WORD</span><div id="match-best" class="big-word"></div><div id="match-stats" class="stats"></div></div>
+      <div class="result-action"><div class="award" aria-hidden="true"><svg viewBox="0 0 100 100" fill="currentColor"><path fill="none" stroke="currentColor" stroke-width="6" d="M29 26H13q0 28 26 28m32-28h16q0 28-26 28"/><path d="M24 15h52l-5 27q-3 17-17 22v10l12 6v6H34v-6l12-6V64Q30 58 28 42z"/><path fill="var(--award-ink)" d="m50 24 3 8 9 1-7 6 2 9-7-5-8 5 2-9-6-6 9-1z"/></svg></div><button id="again-btn" class="action">Play again <span>↻</span></button></div>
+    </section>
   </div>
-  <footer class="site-foot"><span><b>WORDTUG</b> / SOLO VS CPU</span><span>8 TILES <i></i> 1 ROPE <i></i> BEST OF 3</span></footer>
-</main>
-<script type="module" src="ui.js"></script>
-</body>
-</html>
+  <footer class="site-foot"><span class="label">CONTROLS</span><span><b>Click / type</b> letters</span><span><kbd>Enter</kbd> play</span><span><kbd>⌫</kbd> undo</span><span><kbd>Esc</kbd> clear</span><span><kbd>S</kbd> swap on empty word, then pick tile</span><strong>BEST OF THREE</strong></footer>
+</main><script type="module" src="ui.js"></script></body></html>

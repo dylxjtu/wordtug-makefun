@@ -1,9 +1,9 @@
-// ui.js — the browser layer for Wordtug. Click tiles or type; Enter plays,
-// Backspace undoes, Esc clears, and S toggles swap mode with an empty word.
-// A live preview separates base letters, rare bonuses and the round anchor.
-// Accepted words stamp a pull badge and drive the rope toward the scoring side;
-// rejected words explain why. Finish states keep the deciding word and rope
-// visible next to match-wide stats. game.js owns the rules, ai.js picks replies.
+// Wordtug at Knotch Pass: two crews, one knot. A reply can reverse a lead.
+// Preview the exact pull or rejection reason before spending tiles: +2 per rare
+// J/Q/X/Z and +2 once for the round anchor let short words beat longer ones.
+// Refill to eight with at least three vowels, budget three swaps or swap free
+// when stuck. The CPU's choices sharpen from casual to best pull over three rounds.
+// This layer renders the bridge, payoff and results; the rules live in game.js.
 // The ?shot=start|play|round|end scenes use seeded deals and legal actions;
 // they use these same renderers without animations or sound.
 
@@ -53,7 +53,8 @@ const sndLose = () => [392, 330, 262].forEach((f, i) => beep(f, 160, 'sine', i *
 // ---------- rendering ----------
 function showSide(name) {
   screen = name;
-  board.inert = name !== 'live';
+  document.body.dataset.screen = name;
+  board.inert = board.hidden = name !== 'live';
   for (const id of SIDES) $('screen-' + id).classList.toggle('hidden', id !== name);
 }
 
@@ -129,7 +130,7 @@ function renderBuilder() {
     prev.classList.add('no');
     prev.textContent = validateWord(word, match.playerRack).reason;
   } else prev.textContent = match.turn === 'cpu' ? 'Waiting for CPU' : 'Pull preview';
-  $('bench-kicker').textContent = finished ? '02 / THE FINISH' : '02 / THE BENCH';
+  $('bench-kicker').textContent = accepted ? 'TILES SPENT' : 'TIDE OTTERS / WORD BENCH';
   $('bench-title').textContent = finished ? `${match.roundWinner === 'player' ? 'Your' : 'CPU'} deciding word`
     : previewing ? 'Example pull' : accepted ? 'Word accepted' : 'Build your pull';
   $('rack-caption').textContent = finished ? 'YOUR FINAL RACK' : accepted ? 'YOUR REFILLED RACK' : 'YOUR RACK';
@@ -139,19 +140,21 @@ function renderBuilder() {
   $('swap-btn').setAttribute('aria-pressed', String(swapMode));
 }
 
-function renderMarker() {
+function renderRopeTension() {
   const { marker, phase, roundWinner, turn } = match;
-  const offset = (marker / TRACK_STEPS) * 45;
+  // Follow the illustrated quadratic rope between the two flagposts, not
+  // the viewport edges. Its endpoints sit at (145,130) and (1055,130).
+  const x = 600 + 380 * marker / TRACK_STEPS;
+  const t = (x - 145) / 910;
   const track = $('track');
-  track.style.setProperty('--pos', `${50 + offset}%`);
-  track.style.setProperty('--from', `${50 + Math.min(0, offset)}%`);
-  track.style.setProperty('--span', `${Math.abs(offset)}%`);
+  track.style.setProperty('--pos', `${x / 12}%`);
+  track.style.setProperty('--sag', `${(130 + 72 * t * (1 - t)) / 2.4}%`);
   track.dataset.side = marker < 0 ? 'cpu' : 'player';
   $('marker-value').textContent = signed(marker);
   $('rope-panel').classList.toggle('finish', phase !== 'round');
   const pill = $('turn-pill');
   if (screen === 'start') {
-    pill.className = 'turn-pill demo'; pill.textContent = 'Arena preview';
+    pill.className = 'turn-pill demo'; pill.textContent = 'THE CROSSING';
   } else if (phase !== 'round') {
     const won = roundWinner === 'player';
     pill.className = `turn-pill ${won ? 'won' : 'lost'}`;
@@ -160,11 +163,12 @@ function renderMarker() {
     pill.className = `turn-pill ${turn}`;
     pill.textContent = turn === 'player' ? 'Your turn' : 'CPU pulling next';
   }
+  const gap = TRACK_STEPS - Math.abs(marker);
+  const leader = marker > 0 ? 'your' : 'CPU';
   $('pull-status').textContent = phase !== 'round'
-    ? `Knot at ${signed(marker)} — ${roundWinner === 'player' ? 'you take' : 'CPU takes'} round ${match.round}.`
-    : marker > 0 ? `You lead by ${marker} · ${TRACK_STEPS - marker} steps to your flag.`
-    : marker < 0 ? `CPU leads by ${-marker} · ${-marker} pull to get back to center.`
-    : 'Dead even · Move the knot 10 steps from center to win the round.';
+    ? `${roundWinner === 'player' ? 'Tide' : 'Ember'} claims the crossing!`
+    : marker ? `${gap} ${gap === 1 ? 'step' : 'steps'} to ${leader} flag`
+    : screen === 'start' ? 'One knot. Two crews.' : 'Knot at center';
 }
 
 function scoreMarkup() {
@@ -188,6 +192,10 @@ function setMessage(text, kind = '') {
   m.className = `message ${kind}`;
 }
 
+function renderPullPayoff(pull, side = 'player') {
+  return `<strong>${signed(side === 'player' ? pull : -pull)}</strong><span>PULL ${side === 'player' ? '→' : '←'}</span>`;
+}
+
 function renderReport(animate = false) {
   const last = match.lastPlay;
   const report = $('last-play');
@@ -197,7 +205,7 @@ function renderReport(animate = false) {
     return;
   }
   report.innerHTML = `<p class="report-kind">${last.side === 'player' ? '✓ YOUR WORD ACCEPTED' : '← CPU WORD ACCEPTED'}</p>
-    <div class="report-line"><b class="report-word">${last.word}</b><span class="pull-badge"><b>${signed(last.side === 'player' ? last.pull : -last.pull)}</b> PULL</span></div>
+    <div class="report-line"><b class="report-word">${last.word}</b><span class="payoff">${renderPullPayoff(last.pull, last.side)}</span></div>
     <div class="bonus-line">${terms(last).map(({ text, gold }) => `<span${gold ? ' class="gold"' : ''}>${text}</span>`).join('')}</div>`;
   if (animate) {
     void report.offsetWidth;
@@ -208,7 +216,7 @@ function renderReport(animate = false) {
 function renderAll(popIndex = -1) {
   renderRacks(popIndex);
   renderBuilder();
-  renderMarker();
+  renderRopeTension();
   renderHud();
 }
 
@@ -306,12 +314,16 @@ function showRoundEnd() {
   $(`${id}-kicker`).textContent = final ? 'FINAL RESULT / MATCH COMPLETE' : `ROUND ${match.round} COMPLETE / FIRST TO 2`;
   $(`${id}-sub`).textContent = final ? (won ? 'Two rounds, one rope. The arena is yours.' : 'Two rounds to the CPU. Ready for a rematch?')
     : match.roundsWon.cpu === match.roundsWon.player ? 'One round each. The next one decides it.'
-    : won ? 'One more round takes the match.' : 'Win the next round to stay in the match.';
+    : won ? 'One more flag wins. The CPU gets sharper.' : 'Win the next round to stay in the match.';
   $(`${id}-score`).innerHTML = scoreMarkup();
   const s = match.stats;
-  $(`${id}-stats`).innerHTML = statCard('Your longest word', s.player.longest || '—') + statCard('Your best play', bestOf(s.player)) + (final
-    ? statCard('Total pull · you / CPU', `${s.player.totalPull} / ${s.cpu.totalPull}`) + statCard('Words you played', s.player.words)
-    : statCard('CPU best play', bestOf(s.cpu)));
+  if (final) {
+    $('match-best').textContent = s.player.best?.word || '—';
+    $('match-stats').innerHTML = statCard('Best pull', s.player.best?.pull || 0) + statCard('Pull · you / CPU', `${s.player.totalPull} / ${s.cpu.totalPull}`) + statCard('Your words', s.player.words);
+  } else {
+    $('round-decider').textContent = match.lastPlay.word;
+    $('round-stats').innerHTML = statCard('Flag pull', match.lastPlay.pull) + statCard('Your best', bestOf(s.player)) + statCard('CPU best', bestOf(s.cpu));
+  }
   $(`screen-${id}`).classList.toggle('lost', !won);
   showSide(id);
   if (!SHOT) $(final ? 'again-btn' : 'next-btn').focus();
@@ -407,10 +419,18 @@ function previewDeal(seed) {
   return fallback;
 }
 
-function cover(seed) {
+function stageCoverStory(seed) {
   const { deal, sample } = previewDeal(seed);
   match = deal;
   builder = sample ? pickTiles(sample.word, match.playerRack) : [];
+  $('example-word').replaceChildren(...builder.map(({ ch }) => tileEl(ch, 'slot')));
+  const rareTiles = sample && Array.from(sample.word).filter((ch) => RARE_LETTERS.has(ch)).join('');
+  $('example-math').textContent = sample ? [
+    `${sample.letters} letters`,
+    ...(sample.rare ? [`+${sample.rare * RARE_BONUS} rare ${rareTiles}`] : []),
+    ...(sample.anchorHit ? [`+${ANCHOR_BONUS} anchor ${match.anchor}`] : []),
+  ].join('  ') : 'Choose 3 or more tiles';
+  $('example-payoff').innerHTML = sample ? renderPullPayoff(sample.pull) : '';
   showSide('start');
   renderAll();
 }
@@ -448,7 +468,7 @@ function stagePlay(seed) {
 
 function stageShot(name) {
   document.body.dataset.shot = name;
-  if (name === 'start') { cover(SEED); return; }
+  if (name === 'start') { stageCoverStory(SEED); return; }
   if (name === 'play') {
     stagePlay(SEED);
     showSide('live');
@@ -473,7 +493,7 @@ function stageShot(name) {
 }
 
 if (['start', 'play', 'round', 'end'].includes(SHOT)) stageShot(SHOT);
-else cover(7);
+else stageCoverStory(7);
 
 // Test hook for inspecting live match state (not used by gameplay).
 window.__wordtug = { get match() { return match; }, builderWord };

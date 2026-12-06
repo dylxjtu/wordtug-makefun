@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="240" viewBox="0 0 1200 240" preserveAspectRatio="none" role="img" aria-label="An ember fox and a tide otter brace on opposite cliffs, pulling a woven rope above a plank bridge at moonrise.">
+  <defs>
+    <pattern id="lay" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <rect width="16" height="16" fill="#ffe8b9"/><path fill="#c19175" d="M0 0h3v16H0z"/>
+    </pattern>
+  </defs>
+  <!-- Three cuts of dusk; the corners remain open sky. -->
+  <path fill="#efbac1" d="M0 0h1200v240H0z"/>
+  <circle cx="636" cy="45" r="34" fill="#ffe8b9"/>
+  <path fill="#f6d2ca" d="M302 31h43l14-5h48l-14 5h27l-17 4H287zM713 50h65l21-6h29l-17 6h42l-24 5H691z"/>
+  <path fill="#bf92ae" d="M0 89l77-25 47 11 51-15 75 28 54-11 61-28 24 7 48-33 17-5 40 29 22-7 42 31 24-8 47 25 53-22 17 4 49-41 17 8 13-16 54 35 20-4 53 26 46-20 43 11 38-19 68 22 54-9 46 17 38-6v164H0z"/>
+  <path fill="#f6d2ca" d="M385 58l52-35 17-5 40 29-31-12-9 4-10-10-24 24 1-10zM670 65l51-38 15 8 13-16 30 20-25-9-9 11-14-3-12 11 1-10z"/>
+  <path fill="#91779d" d="M0 98l61-15 59 13 58-16 39 11 77-25 21 3 41-21 60 42 34-9 44 22 56-16 41 13 43-18 19 4 56-29 24 5 32-14 71 38 30-3 59 19 55-28 25 5 33-19 47 13 63-15 62 16v151H0z"/>
+  <path fill="#655780" d="M0 114l76-21 47 13 47-7 53 11 47-13 36 2 37-23 32 6 27-10 49 27 60 10 48-9 43 9 38-4 46 9 64-18 34 3 68-27 36 6 39-9 56 29 54-13 46 9 61-13 49 9 48-8v150H0z"/>
+  <path fill="#4b436b" d="M0 121l127-10 61 9 101-12 66 5 73-10 45 15 84-4 73 7 94-10 64 7 72-13 47 5 81-12 67 13 145-9v138H0z"/>
+  <path fill="#302e50" d="M0 177l161-21 102 5 82 19 71 1 77 18 51 22 42 3 28-9 64-1 60-24 66-9 46-15 75-8 77 5 198-16v93H0z"/>
+  <path fill="#24243e" d="M0 191l296-11 77 18 66 8 52 23 58 11H0zM644 240l61-16 52-4 68-24 77-8 82-28 216 8v72z"/>
+  <!-- The bridge deck rolls toward the viewer. Its stays sit below the play rope. -->
+  <g stroke="#302e50" fill="none" stroke-linejoin="round">
+    <path stroke-width="4" d="M261 150Q596 222 939 150"/>
+    <path stroke-width="3.5" d="M306 159l4 17m64-4 3 18m68-7 1 17m73-16v22m77-20v24m78-25-1 21m75-26-2 18m74-28-4 18m66-30-4 16"/>
+  </g>
+  <path fill="#302e50" d="M254 165Q593 247 948 165l-4 17Q594 267 256 183z"/>
+  <path fill="#ba9398" d="M254 164Q594 245 948 164l-7 9Q593 257 259 174z"/>
+  <path fill="#80677e" d="M259 174Q593 257 941 173l-2 6Q594 265 261 180z"/>
+  <path fill="#403850" d="M296 172l4 1 4 17-4-1zm36 8 4 1 4 16-4-1zm39 7 5 1 3 16-5-1zm42 6 5 1 3 16-5-1zm43 5 5 1 2 16-5-1zm46 4 5 1 1 15-5-1zm46 2 5 1 1 16-5-1zm49 1h5v16h-5zm49-1h5l-1 16h-5zm48-2h5l-2 15-5 1zm46-4 5-1-2 16-5 1zm45-6 5-1-3 17-5 1zm43-6 5-1-4 17-5 1zm40-8 5-1-4 17-5 1zm37-8 5-1-4 17-5 1z"/>
+  <!-- Two broken headlands: warm rim, broad facets, dark undercut. -->
+  <path fill="#302e50" d="M0 158l94-4 67 5 55-2 61 5 26 11-11 12-26 4-8 23-28 10-10 18H0z"/>
+  <path fill="#80677e" d="M0 162l108-4 88 5 76 1 24 10-69 4-26-4-92 10L0 179z"/>
+  <path fill="#ac7c88" d="M0 159l88-6 78 5 53-2 56 5 27 12-59-7-67 4-69-7-107 4z"/>
+  <path fill="#52405f" d="M0 183l69-7 36 5-46 13-12 27-22-2-25 19zm122 0 79-9-32 22-24 44h-35l23-38zm106-5 65-5-26 16-22 5-10 21-19 8z"/>
+  <path fill="#80677e" d="M169 196l32-22-16 25-20 14zm47 27 19-8-8 17-14 8h-14z"/>
+  <path fill="#302e50" d="M1200 155l-89 2-56-4-63 5-66 2-29 12 13 17 30 2 9 22 31 9 8 18h212z"/>
+  <path fill="#80677e" d="M1200 160l-93 1-61-4-116 7-26 9 54 6 61-7 86 9 95-7z"/>
+  <path fill="#ac7c88" d="M1200 154l-89 2-56-4-67 5-63 2-29 13 46-6 62 2 52-8 58 4 86-5z"/>
+  <path fill="#52405f" d="M904 173l52 6 18-2 17 44-33-19-13-14zm120 0 79 8-19 21 16 38h-39l-15-35zm103 8 73-7v39l-41-19z"/>
+  <path fill="#80677e" d="M991 221l-33-19 12 18 26 15zm55-16-22-32 23 15 15 29z"/>
+  <!-- Goal staffs and swallowtails. -->
+  <g stroke="#24243e" stroke-width="5" stroke-linecap="round"><path id="ember-post" d="M220 64V164"/><path id="tide-post" d="M980 64V164"/></g>
+  <g stroke="#302e50" stroke-width="2.5" stroke-linejoin="round">
+    <path fill="#ff785e" d="M221 69q12-4 22 1t23 0l-9 10 6 8q-13 4-23-2t-19 0z"/>
+    <path fill="#61e1bd" d="M979 69q-12-4-22 1t-23 0l9 10-6 8q13 4 23-2t19 0z"/>
+  </g>
+  <g fill="#ffe8b9"><path d="m232 82 6-10 3 7-3 3zM953 79q5 1 8-5-1 11-10 9z"/><circle cx="220" cy="63" r="3.5"/><circle cx="980" cy="63" r="3.5"/></g>
+  <!-- Ember: a low, angular sprinter with a flame-cut brush. -->
+  <g stroke="#24243e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="#da7759" d="M99 142Q79 121 62 122l6-6q-18 4-27-4l3-6Q24 111 11 92q-6 32 12 49l-8-1q18 24 43 20 16-1 41-18z"/>
+    <path fill="#ffe8b9" stroke="none" d="M12 97q11 14 28 13l-7 10 11 5-12 1 7 12q-24-9-27-41z"/>
+    <path fill="#994f50" d="M95 133q18 1 29 16l18 2 9 11-31 1-26-15z"/>
+    <path fill="#24243e" d="m134 150 12-1q8 3 10 12l-19 1z"/>
+    <path fill="#da7759" d="M83 105q-8 9-7 22 1 12 11 19l-14 7-10 7q7 6 23 1l22-11q13-5 9-17l-15-24z"/>
+    <path fill="#24243e" d="m76 152 8 8-11 4-14-1q0-6 8-7z"/>
+    <path fill="#ffe8b9" stroke="none" d="m85 108 14 4 12 19-11-1-1 6-12-13z"/>
+    <path fill="#994f50" d="M97 110q9-5 18 2l18 10 28 2q9 4 2 12l-37-2-28-11z"/>
+    <path fill="#ff785e" d="M84 103q-13 2-23-4l-16 4 9 4-11 6q17 4 29-3l9 1-15 8 5 2-5 7q17-3 22-15l16-7-5-6z"/>
+    <path fill="#da7759" d="m65 87-7-8 10 1-4-27 23 14 19-13 1 22q8 6 10 16l18 1q1 9-15 17-14 9-30 3l-17-6 6-2-17-8 8-1z"/>
+    <path fill="#994f50" stroke="none" d="m70 63 13 8-10 6zm24 6 8-7-1 12z"/>
+    <path fill="#ffe8b9" stroke="none" d="m72 93 15 3-4-7 21 9 9-6 16 3-6 8q-15 13-31 8l-14-5 7-1z"/>
+    <path fill="#ffe8b9" d="m92 80 17 5q-3 9-10 7-6-1-7-12z"/>
+    <path fill="#24243e" stroke="none" d="M102 84l6 2-3 5-4-1zM123 92q7-4 13 0l-5 8-7-2z"/>
+    <path fill="none" stroke-width="2.5" d="m91 78 17 5m4 21q6 2 12-3"/>
+    <path fill="#ff785e" d="M79 107q14 7 29 2l-3 8-13 5-12-6z"/>
+    <path fill="#da7759" d="M93 119q7-4 15 2l13 9 23-4q8 2 6 12l-31 6q-8-1-15-6l-13-9"/>
+  </g>
+  <!-- Tide: a barrel-chested river otter with a strong rudder tail. -->
+  <g transform="translate(1200 0) scale(-1 1)" stroke="#24243e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="#517d80" d="M88 132Q66 138 51 139q-25 2-35-14-4-6-7-3-3 4 4 16 12 23 43 21 21-1 40-12z"/>
+    <path fill="#385664" d="M88 138q19-8 36 9l19 5q9 3 10 9l-31 1-32-12z"/>
+    <path fill="#517d80" d="M77 109q-10 9-10 23 0 10 13 16l-11 5q-10 1-13 9 12 6 30-2l19-10q13-5 10-18l-13-21z"/>
+    <path fill="#385664" d="M83 152q-4 7-16 11l-13-1q3-8 13-9z"/>
+    <path fill="#c5c3ac" stroke="none" d="M79 110q0 22 24 24l9-4-12-22z"/>
+    <path fill="#385664" d="M94 108q10-2 18 5l18 9 31 2q9 3 6 12l-40-2-29-10z"/>
+    <path fill="#61e1bd" d="M78 104q-15 0-23-10l-15 1 8 7-11 2q10 11 30 7l8 1q-9 5-25 4l7 6-6 5q20-1 34-16l15-4z"/>
+    <path fill="#517d80" d="M67 81q-9-7-3-15 7-7 15 1 11-9 23-6 11-7 16-1 4 5-1 12 6 7 5 16 14 1 16 10 2 10-12 14-13 7-33 3-22-3-28-18-3-8 2-16z"/>
+    <path fill="#385664" stroke="none" d="M67 74q-5-7 2-7 5 0 6 6zM106 64q8-6 9-1 1 3-3 5z"/>
+    <path fill="#c5c3ac" stroke="none" d="M76 92q7 6 17 3 9-6 16-2 14-7 23 1 7 9-5 15-14 9-34 3-13-4-17-20z"/>
+    <path fill="#ffe8b9" d="m94 81 16-4q3 12-6 14-7 1-10-10z"/>
+    <path fill="#24243e" stroke="none" d="M104 80l5-1q2 6-3 9l-3-2zM119 91q4-5 13-2 5 2 1 6l-6 4-8-4z"/>
+    <path fill="none" stroke-width="2.5" d="m93 78 15-3m3 30q6 3 13-1m-25-4-15-2m17 6-14 4"/>
+    <path fill="#61e1bd" d="M75 107q17 9 36 4l-4 8-16 4-14-8z"/>
+    <path fill="#517d80" d="M92 121q6-7 15-2l15 10 22-3q8 2 7 11l-29 6q-10 1-18-4l-13-9"/>
+  </g>
+  <!-- One continuous playable rope, painted between arms and curled digits. -->
+  <path d="M145 130 Q600 166 1055 130" fill="none" stroke="#24243e" stroke-width="13" stroke-linecap="round"/>
+  <path id="hero-rope" d="M145 130 Q600 166 1055 130" fill="none" stroke="url(#lay)" stroke-width="9" stroke-linecap="round"/>
+  <g stroke="#24243e" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#994f50" d="M155 127q-1-6 4-7 4-1 5 3 4-2 6 2l-1 7q-2 4-5 2-3 4-6 0z"/>
+    <path fill="#da7759" d="M137 131q0-7 4-8 3-2 6 1 5-2 7 3l-1 7q-2 4-5 1-3 5-6 1z"/>
+    <path fill="none" stroke-width="2" d="m148 126-1 7m17-8-1 6"/>
+    <g transform="translate(1200 0) scale(-1 1)">
+      <path fill="#385664" d="M155 127q-2-6 3-7 4-2 6 2 6-1 6 5l-1 6q-2 4-5 1-4 4-6 0z"/>
+      <path fill="#517d80" d="M137 131q-1-6 4-8 4-2 6 1 5-2 7 3l-1 7q-2 4-5 1-3 5-7 1z"/>
+      <path fill="none" stroke-width="2" d="m148 126-1 7m17-8-1 6"/>
+    </g>
+  </g>
+</svg>
