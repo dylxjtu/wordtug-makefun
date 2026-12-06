@@ -4,6 +4,43 @@ Bounty: `u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01`
 ("Build a Word Game People Want to Play", $100, deadline 2026-12-06T20:00Z).
 Built locally only — nothing submitted, no GitHub touched, no credentials used.
 
+## V3 — Knotch Pass wordsmith games · 2026-12-06
+
+**Implementation is in the working tree and validated (below); `screenshots/`
+holds the v3 captures.** Nothing has been submitted yet.
+
+The shared knot now rides a single woven rope between the Ember Foxes (CPU, coral, −10) and Tide Otters (player, mint, +10). `game/chasm.svg` is an original 8,559-byte illustration: a cliff, crew and flag at each end of a suspended plank bridge. `renderRopeTension()` places the numbered knot on the illustrated curve using the actual marker. Cream paper, dark ink and a restrained team palette replace the dashboard. Rare tiles have a star and cut corners; the round anchor has a gold diamond. The live panel reports the word, signed pull and individual bonuses, while the rack shows the refill. Keyboard controls, native buttons, live status, visible focus and reduced-motion styling remain in the UI.
+
+**Screenshot story wired to the unchanged legal staging path** (measured in the v3 captures):
+
+| Scene | What the v3 interface shows |
+|---|---|
+| 01 · Cover | Poster title and hook, the two crews at center, three rules, a buildable INDEX example worth 9 (5 letters +2 rare X +2 anchor E), controls and Start match. The example is a preview, not a scored move. |
+| 02 · Playing | Accepted INDEX, +9 impact stamp, actual refilled player rack, CPU reply pending. At marker +9 the flag is one step away, not yet won. |
+| 03 · Round end | QUIZ takes the knot to +10. A flag ribbon, 1:0 score, deciding pull and both sides’ best plays replace the inactive bench. |
+| 04 · Match end | Trophy, 2:0 and best word PHOENIX (9 pull); total pull 99 / 76 and 20 player words distinguish best play from the match-clinching JULIA. |
+
+**Validation status (measured 2026-12-06, `node verify.mjs all`, headless
+Chrome):** logic tests 29 passed / 0 failed (balance unchanged: R2 stand-in
+26/50, R3 stand-in 49/50); browser E2E passed — start, missing-letter and
+non-word rejection with reasons, swap token spend, pull preview, mouse and
+keyboard plays, CPU reply, knot movement, round end, next round, match end,
+play-again restart — with zero console, page, or resource errors and no
+unexpected network requests. The four captures are real 1280×720 renders:
+01-cover 173,509 B; 02-playing 164,815 B (INDEX +9, knot at +9, CPU to
+reply); 03-round-end 157,010 B (QUIZ decides at +10); 04-match-end 159,583 B
+(2:0, PHOENIX best word) — all under the 262,144-byte cap, no viewport
+overflow. Two consecutive dossier builds are byte-identical: 930,223 bytes
+(cap 1.5 MiB), 55,050 text bytes (cap 163,840), sha256
+`507b933eec16a0aa57227b3351b5b16b154a45f4cbaddd5b996e4aa6d55357da`. Vendor
+SHA-256 unchanged:
+`dc67187521b24025ff952f8c231485a6eb92d6d71d29edd2a08154ffb4376129`.
+`game/game.js` and `game/ai.js` are byte-identical to v2. The verifier also
+renders a cover-first contact sheet outside `screenshots/`; it was inspected
+at judging scale — the cover hook, INDEX payoff, +9 knot position, QUIZ
+decider and PHOENIX finale all read at thumbnail size. No final placement or
+prize is asserted; the final is blind-judged afresh.
+
 ## V2 arena and blind-judging scenes
 
 - The rules and results sit beside the board instead of covering it. The field
@@ -83,10 +120,12 @@ S for swap mode, Esc to clear. Sound is WebAudio beeps with a mute toggle.
 
 ## Files
 
-- `game/index.html` — arena board with sidebar field guide / live feed / result
-  panels (rules and controls sit beside the board, visible in the cover shot)
-- `game/style.css` — dark arena, braided rope, tactile tiles, pull stamps,
+- `game/index.html` — Knotch Pass poster layout: masthead, rope-bridge scene,
+  cover rules/example, word bench, live pull report, result slips
+- `game/style.css` — printed-poster palette, tactile tiles, payoff starbursts,
   system fonts only
+- `game/chasm.svg` — original bridge illustration (Ember Fox / Tide Otter
+  crews, cliffs, flags); the numbered knot rides its rope curve
 - `game/game.js` — rules and match state (racks, pull, validation, rounds)
 - `game/ai.js` — CPU move choice with the round strength ramp
 - `game/ui.js` — rendering, input, sound, `?shot=` screenshot scenes
